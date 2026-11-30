@@ -1,16 +1,18 @@
 # Выкладка сайта на GitHub Pages со свежими данными из Google-таблицы:
-# при каждой выкладке из tools/publish.sh и раз в день около 12:00 по Москве.
+# при каждой выкладке из tools/publish.sh и каждый день в 11:57 по Москве.
 name: Выкладка с данными
 on:
   push:
     branches: [main]
   schedule:
-    # GitHub запускает расписание с опозданием (в начале часа — бывает на часы), поэтому несколько попыток
-    # около полудня по Москве в «нечётные» минуты. Лишние запуски безвредны: дата меняется, только если изменились цифры.
-    - cron: '37 8 * * *'    # 11:37 МСК
-    - cron: '7 9 * * *'     # 12:07 МСК
-    - cron: '37 9 * * *'    # 12:37 МСК
-    - cron: '7 10 * * *'    # 13:07 МСК
+    # GitHub запускает расписание с опозданием, иногда на несколько часов. Поэтому стартуем заранее
+    # (5:37 и 8:37 МСК), а задание «Ждём полудня» досыпает до 11:57 МСК и только потом берёт таблицу.
+    # Запасные запуски после полудня — на случай, если ранние вообще не стартовали.
+    # Лишние запуски безвредны: дата «Обновлено» меняется, только если изменились цифры.
+    - cron: '37 2 * * *'    # 05:37 МСК → ждёт до 11:57
+    - cron: '37 5 * * *'    # 08:37 МСК → ждёт до 11:57
+    - cron: '7 10 * * *'    # 13:07 МСК, запасной
+    - cron: '7 13 * * *'    # 16:07 МСК, запасной
   workflow_dispatch:
     inputs:
       today:
@@ -21,11 +23,24 @@ permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
+  wait:
+    name: Ждём полудня
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Сон до 11:57 МСК (если запустились раньше)
+        run: |
+          d=$(node -e "const t=new Date();t.setUTCHours(8,57,0,0);const d=Math.round((t-Date.now())/1000);console.log(d>0&&d<20000?d:0)")
+          echo "Ждём $d с"; sleep "$d"
   deploy:
+    needs: wait
+    # после ожидания, а при выкладке и ручном запуске (ожидание пропущено) — сразу
+    if: ${{ !cancelled() && (needs.wait.result == 'success' || needs.wait.result == 'skipped') }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
