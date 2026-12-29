@@ -4,6 +4,7 @@ import { parseCSV, buildParticipants, readUpdated, shortName, searchByLastName, 
 import { load, save, remove } from './store.js?v=202611301416';
 import { createDrum } from './drum.js?v=202611301416';
 import { createStars } from './stars.js?v=202611301416';
+import { drawPhase, timeLeft } from './draw.js?v=202611301416';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -11,7 +12,6 @@ const plural = (n, a, b, c) => { const x = n % 10, y = n % 100; return x === 1 &
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const digits = n => n >= 1000 ? 'd4' : n >= 100 ? 'd3' : '';   // длинное число — поменьше, чтобы влезло в плашку
-const DRAW = Date.parse('2026-12-30T00:00:00+03:00');   // розыгрыш 30 декабря, Москва
 
 // ---------- данные: свежая таблица → копия на телефоне → демо (только пока таблица не подключена) ----------
 async function loadData() {
@@ -32,11 +32,23 @@ async function loadData() {
 }
 
 // ---------- счётчик ----------
-function timeLeft() {
-  const ms = Math.max(0, DRAW - Date.now());
-  return { d: Math.floor(ms / 864e5), h: Math.floor(ms / 36e5) % 24, m: Math.floor(ms / 6e4) % 60 };
+const COVER = { today: 'Розыгрыш сегодня<br>в 12:00 МСК', done: 'Розыгрыш<br>закончен' };
+function daysRow() {
+  const ph = drawPhase(), { d, h } = timeLeft();
+  const [label, value] = ph === 'today' ? ['розыгрыш', 'сегодня в 12:00 МСК'] : ph === 'done' ? ['розыгрыш', 'закончен']
+    : ['до розыгрыша', `${d} ${plural(d, 'день', 'дня', 'дней')} ${h} ч`];
+  return `<div class="days"><span>${label}</span><b>${value}</b></div>`;
 }
-function tickClock() { const { d, h, m } = timeLeft(); $('clock').textContent = `${pad(d)}:${pad(h)}:${pad(m)}`; }
+let phase;
+function tickClock() {
+  const ph = drawPhase(), { d, h, m } = timeLeft();
+  if (ph === 'before') $('clock').textContent = `${pad(d)}:${pad(h)}:${pad(m)}`;
+  if (ph === phase) return;
+  phase = ph;   // страницу могли оставить открытой — меняем надписи без перезагрузки
+  if (ph !== 'before') { $('clock').innerHTML = COVER[ph]; $('countdown').classList.add('msg'); }
+  const row = document.querySelector('#panel .days');
+  if (row) row.outerHTML = daysRow();
+}
 tickClock(); setInterval(tickClock, 20000);
 
 // ---------- звук ----------
@@ -70,8 +82,7 @@ addEventListener('resize', layout);
 
 // ---------- плашка ----------
 function renderPanel(shown = me.coupons) {
-  const { d, h } = timeLeft();
-  const days = `<div class="days"><span>до розыгрыша</span><b>${d} ${plural(d, 'день', 'дня', 'дней')} ${h} ч</b></div>`;
+  const days = daysRow();
   const sw = `<div class="switch"><button data-t="me" class="${tab === 'me' ? 'on' : ''}">мой лототрон</button><button data-t="all" class="${tab === 'all' ? 'on' : ''}">общий</button></div>`;
   if (tab === 'me') {
     const done = shown >= me.coupons;
