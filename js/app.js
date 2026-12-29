@@ -1,10 +1,10 @@
 // Конкурс-лотерея: обложка со счётчиком → лототрон участника. Данные — опубликованная Google-таблица.
 import { CSV_URL } from '../config.js?v=202612291546';
-import { parseCSV, buildParticipants, readUpdated, shortName, searchByLastName, pickerName, COUPON_RUB } from './data.js?v=202612291546';
+import { parseCSV, buildParticipants, readUpdated, shortName, searchByLastName, pickerName } from './data.js?v=202612291546';
 import { load, save, remove } from './store.js?v=202612291546';
 import { createDrum } from './drum.js?v=202612291546';
 import { createStars } from './stars.js?v=202612291546';
-import { drawPhase, timeLeft } from './draw.js?v=202612291546';
+import { drawPhase } from './draw.js?v=202612291546';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -32,24 +32,20 @@ async function loadData() {
 }
 
 // ---------- счётчик ----------
-const COVER = { today: 'Розыгрыш сегодня<br>в 12:00 МСК', done: 'Розыгрыш<br>закончен' };
-function daysRow() {
-  const ph = drawPhase(), { d, h } = timeLeft();
-  const [label, value] = ph === 'today' ? ['розыгрыш', 'сегодня в 12:00 МСК'] : ph === 'done' ? ['розыгрыш', 'закончен']
-    : ['до розыгрыша', `${d} ${plural(d, 'день', 'дня', 'дней')} ${h} ч`];
-  return `<div class="days"><span>${label}</span><b>${value}</b></div>`;
-}
+const COVER = { before: 'Учёт продаж<br>закончен', today: 'Розыгрыш сегодня<br>в 12:00 МСК', done: 'Розыгрыш<br>закончен' };
+const ROW = { before: 'завтра в 12:00 МСК', today: 'сегодня в 12:00 МСК', done: 'закончен' };
+const daysRow = () => `<div class="days"><span>розыгрыш</span><b>${ROW[drawPhase()]}</b></div>`;
 let phase;
-function tickClock() {
-  const ph = drawPhase(), { d, h, m } = timeLeft();
-  if (ph === 'before') $('clock').textContent = `${pad(d)}:${pad(h)}:${pad(m)}`;
+function tickPhase() {
+  const ph = drawPhase();
   if (ph === phase) return;
   phase = ph;   // страницу могли оставить открытой — меняем надписи без перезагрузки
-  if (ph !== 'before') { $('clock').innerHTML = COVER[ph]; $('countdown').classList.add('msg'); }
+  $('clock').innerHTML = COVER[ph];
+  $('till').hidden = ph !== 'before';
   const row = document.querySelector('#panel .days');
   if (row) row.outerHTML = daysRow();
 }
-tickClock(); setInterval(tickClock, 20000);
+tickPhase(); setInterval(tickPhase, 20000);
 
 // ---------- звук ----------
 let actx;
@@ -86,11 +82,11 @@ function renderPanel(shown = me.coupons) {
   const sw = `<div class="switch"><button data-t="me" class="${tab === 'me' ? 'on' : ''}">мой лототрон</button><button data-t="all" class="${tab === 'all' ? 'on' : ''}">общий</button></div>`;
   if (tab === 'me') {
     const done = shown >= me.coupons;
-    const pct = done ? (COUPON_RUB - me.toNext) / COUPON_RUB * 100 : 100;
+    const pct = 100;   // учёт закончен: до следующего купона уже не копим
     $('panel').innerHTML = sw +
       `<div class="big"><span class="n ${digits(shown)}">${shown}</span><div><div class="w">${plural(shown, 'купон', 'купона', 'купонов')}</div>${delta > 0 ? `<span class="pill">+${delta} с прошлого визита</span>` : ''}</div></div>
        <div class="mid"><div class="track"><i style="width:${pct}%"></i></div>
-       <div class="small">${done ? `до ${me.coupons + 1}-го купона — ${fmt(me.toNext)} ₽` : `${shown + 1}-й купон уже летит!`}</div></div>` + days;
+       <div class="small">${done ? 'учёт продаж закончен' : `${shown + 1}-й купон уже летит!`}</div></div>` + days;
   } else {
     $('panel').innerHTML = sw +
       `<div class="big"><span class="n ${digits(total)}">${fmt(total)}</span><div><div class="w">${plural(total, 'купон', 'купона', 'купонов')}</div><span class="pill green">твои — ${me.coupons}</span></div></div>
@@ -174,7 +170,7 @@ function sheetBody(kind) {
   const zero = people.filter(p => p.coupons === 0 && p.id !== me?.id).length;
   return `<ol class="rate">${list.map((p, i) => { const mine = p.id === me?.id;
     return `<li class="${mine ? 'me' : ''}"><span class="pl">${p.coupons > 0 ? i + 1 : '—'}</span><span class="nm"><b>${mine ? 'Ты' : esc(shortName(p))}</b><small>${esc(p.town || '')}</small></span><span class="cp">${p.coupons}</span></li>`; }).join('')}</ol>
-    ${zero ? `<p class="rate-note">Ещё ${zero} ${plural(zero, 'участник', 'участника', 'участников')} пока без купонов.</p>` : ''}`;
+    ${zero ? `<p class="rate-note">Ещё ${zero} ${plural(zero, 'участник', 'участника', 'участников')} без купонов.</p>` : ''}`;
 }
 const TITLES = { prizes: 'Призы', mech: 'Механика', rating: 'Рейтинг' };
 function openSheet(kind) {

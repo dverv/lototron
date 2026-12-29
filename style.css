@@ -40,7 +40,7 @@ button{cursor:pointer}
 .countdown .units{display:grid;grid-template-columns:repeat(3,1fr);font-size:14px;font-weight:500;max-width:300px;margin:0 auto}
 .countdown .till{color:var(--orange-hi);font-weight:500;font-size:18px;margin-top:14px}
 .countdown.msg .clock{font-size:clamp(20px,9.6cqi,58px);line-height:1.18;margin:12px 0 4px}
-.countdown.msg .units,.countdown.msg .till{display:none}
+.countdown.msg .till{font-size:clamp(12px,5.2cqi,26px);white-space:nowrap}
 
 /* общий «объём» зелёных плашек: светлее сверху-слева, тонкий светлый кант, мягкая тень */
 /* как в концепте: почти плоский тёмно-зелёный, тонкий светлый кант по краю, мягкая тень снизу */
