@@ -1,10 +1,10 @@
 // Конкурс-лотерея: обложка со счётчиком → лототрон участника. Данные — опубликованная Google-таблица.
-import { CSV_URL } from '../config.js?v=202612291542';
-import { parseCSV, buildParticipants, readUpdated, shortName, searchByLastName, pickerName, COUPON_RUB } from './data.js?v=202612291542';
-import { load, save, remove } from './store.js?v=202612291542';
-import { createDrum } from './drum.js?v=202612291542';
-import { createStars } from './stars.js?v=202612291542';
-import { drawPhase, timeLeft } from './draw.js?v=202612291542';
+import { CSV_URL } from '../config.js?v=202612291546';
+import { parseCSV, buildParticipants, readUpdated, shortName, searchByLastName, pickerName, COUPON_RUB } from './data.js?v=202612291546';
+import { load, save, remove } from './store.js?v=202612291546';
+import { createDrum } from './drum.js?v=202612291546';
+import { createStars } from './stars.js?v=202612291546';
+import { drawPhase, timeLeft } from './draw.js?v=202612291546';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
